@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171923">
+<title>Xtra Turn — MTG Scanner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="mark">XT</span><div><strong>XTRA TURN</strong><small>MTG STOCK SCANNER</small></div></div>
+  <button id="installBtn" class="quiet hidden">Install app</button>
+</header>
+<main>
+  <section class="summary">
+    <div><small>UNIQUE PRINTINGS</small><strong id="uniqueCount">0</strong></div>
+    <div><small>TOTAL CARDS</small><strong id="totalCount">0</strong></div>
+    <div><small>EST. STOCK VALUE</small><strong id="totalValue">£0.00</strong></div>
+  </section>
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="collection" aria-controls="collection" aria-selected="true" onclick="return window.xtraTurnShowTab('collection')">Collection</button>
+    <button type="button" class="tab" data-tab="scan" aria-controls="scan" aria-selected="false" onclick="return window.xtraTurnShowTab('scan')">Scan cards</button>
+    <button type="button" class="tab" data-tab="add" aria-controls="add" aria-selected="false" onclick="return window.xtraTurnShowTab('add')">Add manually</button>
+  </nav>
+
+  <section id="collection" class="panel active" data-panel="collection">
+    <div class="section-head"><div><h1>Your stock</h1><p>Saved on this iPhone</p></div><button id="exportBtn" class="outline">Export CSV</button></div>
+    <input id="search" class="search" placeholder="Search card, set or collector number…" autocomplete="off">
+    <div class="filters">
+      <select id="sort"><option value="name">Name A–Z</option><option value="quantity">Quantity: high to low</option><option value="value">Price: high to low</option><option value="recent">Recently added</option></select>
+      <select id="foilFilter"><option value="all">Foil & non-foil</option><option value="nonfoil">Non-foil</option><option value="foil">Foil</option></select>
+    </div>
+    <div id="cards" class="cards"><div class="empty">Your collection is empty. Scan a card or add one manually to get started.</div></div>
+  </section>
+
+  <section id="scan" class="panel" data-panel="scan" hidden>
+    <div class="section-head"><div><h1>Scan cards</h1><p>Capture a card, then check the match before saving.</p></div></div>
+    <div class="camera-wrap">
+      <video id="video" playsinline autoplay muted></video>
+      <div id="cameraPlaceholder" class="camera-placeholder"><span>▣</span><b>Camera ready when you are</b><small>Allow camera access to scan a card.</small></div>
+    </div>
+    <div class="button-row">
+      <button id="startCamera" class="primary">Start camera</button>
+      <button id="capture" class="outline" disabled>Capture card</button>
+      <label class="outline upload">Choose photo<input id="photoInput" type="file" accept="image/*" capture="environment"></label>
+    </div>
+    <canvas id="canvas" hidden></canvas>
+    <div id="scanStatus" class="status">Tip: use good lighting, keep the card flat and fill most of the frame.</div>
+    <div id="scanPreview" class="scan-preview hidden">
+      <img id="capturedImage" alt="Captured card">
+      <div class="scan-form">
+        <label>Recognised card name<input id="ocrName" placeholder="Card name"></label>
+        <button id="lookupBtn" class="primary">Find card</button>
+      </div>
+    </div>
+    <div id="matches" class="matches"></div>
+  </section>
+
+  <section id="add" class="panel" data-panel="add" hidden>
+    <div class="section-head"><div><h1>Add a card</h1><p>Search the MTG card catalogue or enter details yourself.</p></div></div>
+    <label>Card name<input id="manualName" placeholder="e.g. Sol Ring"></label>
+    <button id="manualLookup" class="outline full">Search card catalogue</button>
+    <div id="manualMatches" class="matches"></div>
+    <div class="divider-label">Or add a custom entry</div>
+    <form id="customForm" class="form-grid">
+      <label>Card name<input name="name" required></label>
+      <label>Set name<input name="set"></label>
+      <label>Collector number<input name="number"></label>
+      <label>Quantity<input name="quantity" type="number" min="1" value="1" required></label>
+      <label>Price (GBP)<input name="price" type="number" min="0" step="0.01" value="0"></label>
+      <label>Finish<select name="finish"><option value="nonfoil">Non-foil</option><option value="foil">Foil</option><option value="etched">Etched foil</option></select></label>
+      <button class="primary full" type="submit">Save card</button>
+    </form>
+  </section>
+</main>
+<footer>Local-first storage · Your collection stays on this device</footer>
+
+<dialog id="editDialog">
+  <form id="editForm" method="dialog">
+    <div class="dialog-head"><h2>Edit stock</h2><button type="button" id="closeDialog" class="icon-btn">✕</button></div>
+    <input type="hidden" name="id">
+    <label>Card<input name="name" required></label>
+    <div class="form-grid">
+      <label>Set<input name="set"></label><label>Collector no.<input name="number"></label>
+      <label>Quantity<input name="quantity" type="number" min="0" required></label>
+      <label>Price (GBP)<input name="price" type="number" min="0" step="0.01"></label>
+      <label>Finish<select name="finish"><option value="nonfoil">Non-foil</option><option value="foil">Foil</option><option value="etched">Etched foil</option></select></label>
+    </div>
+    <p class="muted" id="priceNote"></p>
+    <button class="primary full" type="submit">Save changes</button>
+    <button type="button" id="deleteCard" class="danger full">Remove from stock</button>
+  </form>
+</dialog>
+<script>
+// Navigation is defined in the page itself so it remains available even if
+// another application feature encounters an error.
+window.xtraTurnShowTab = function(name) {
+  var allowed = ['collection', 'scan', 'add'];
+  if (allowed.indexOf(name) === -1) return false;
+  document.querySelectorAll('[data-panel]').forEach(function(panel) {
+    var active = panel.getAttribute('data-panel') === name;
+    panel.hidden = !active;
+    panel.classList.toggle('active', active);
+    panel.style.display = active ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tabs [data-tab]').forEach(function(button) {
+    var active = button.getAttribute('data-tab') === name;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  return false;
+};
+window.xtraTurnShowTab('collection');
+</script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

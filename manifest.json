@@ -1,0 +1,10 @@
+{
+  "name": "Xtra Turn MTG Stock Scanner",
+  "short_name": "Xtra Turn",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101218",
+  "theme_color": "#171923",
+  "description": "Local-first Magic: The Gathering card scanner and stock tracker",
+  "icons": []
+}
