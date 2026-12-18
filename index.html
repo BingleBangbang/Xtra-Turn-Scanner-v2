@@ -24,7 +24,6 @@
     <button type="button" class="tab" data-tab="scan" aria-controls="scan" aria-selected="false" onclick="return window.xtraTurnShowTab('scan')">Scan cards</button>
     <button type="button" class="tab" data-tab="add" aria-controls="add" aria-selected="false" onclick="return window.xtraTurnShowTab('add')">Add manually</button>
   </nav>
-
   <section id="collection" class="panel active" data-panel="collection">
     <div class="section-head"><div><h1>Your stock</h1><p>Saved on this iPhone</p></div><button id="exportBtn" class="outline">Export CSV</button></div>
     <input id="search" class="search" placeholder="Search card, set or collector number…" autocomplete="off">
@@ -34,7 +33,6 @@
     </div>
     <div id="cards" class="cards"><div class="empty">Your collection is empty. Scan a card or add one manually to get started.</div></div>
   </section>
-
   <section id="scan" class="panel" data-panel="scan" hidden>
     <div class="section-head"><div><h1>Scan cards</h1><p>Capture a card, then check the match before saving.</p></div></div>
     <div class="camera-wrap">
@@ -42,9 +40,9 @@
       <div id="cameraPlaceholder" class="camera-placeholder"><span>▣</span><b>Camera ready when you are</b><small>Allow camera access to scan a card.</small></div>
     </div>
     <div class="button-row">
-      <button id="startCamera" class="primary">Start camera</button>
-      <button id="capture" class="outline" disabled>Capture card</button>
-      <label class="outline upload">Choose photo<input id="photoInput" type="file" accept="image/*" capture="environment"></label>
+      <button id="startCamera" class="primary" type="button">Start camera</button>
+      <button id="capture" class="outline" type="button" disabled>Capture card</button>
+      <label class="outline upload">Choose photo<input id="photoInput" type="file" accept="image/*"></label>
     </div>
     <canvas id="canvas" hidden></canvas>
     <div id="scanStatus" class="status">Tip: use good lighting, keep the card flat and fill most of the frame.</div>
@@ -57,7 +55,6 @@
     </div>
     <div id="matches" class="matches"></div>
   </section>
-
   <section id="add" class="panel" data-panel="add" hidden>
     <div class="section-head"><div><h1>Add a card</h1><p>Search the MTG card catalogue or enter details yourself.</p></div></div>
     <label>Card name<input id="manualName" placeholder="e.g. Sol Ring"></label>
@@ -76,7 +73,6 @@
   </section>
 </main>
 <footer>Local-first storage · Your collection stays on this device</footer>
-
 <dialog id="editDialog">
   <form id="editForm" method="dialog">
     <div class="dialog-head"><h2>Edit stock</h2><button type="button" id="closeDialog" class="icon-btn">✕</button></div>
@@ -94,19 +90,16 @@
   </form>
 </dialog>
 <script>
-// Navigation is defined in the page itself so it remains available even if
-// another application feature encounters an error.
 window.xtraTurnShowTab = function(name) {
-  var allowed = ['collection', 'scan', 'add'];
-  if (allowed.indexOf(name) === -1) return false;
+  if (!['collection','scan','add'].includes(name)) return false;
   document.querySelectorAll('[data-panel]').forEach(function(panel) {
-    var active = panel.getAttribute('data-panel') === name;
+    const active = panel.dataset.panel === name;
     panel.hidden = !active;
     panel.classList.toggle('active', active);
     panel.style.display = active ? 'block' : 'none';
   });
   document.querySelectorAll('.tabs [data-tab]').forEach(function(button) {
-    var active = button.getAttribute('data-tab') === name;
+    const active = button.dataset.tab === name;
     button.classList.toggle('active', active);
     button.setAttribute('aria-selected', active ? 'true' : 'false');
   });
@@ -116,5 +109,52 @@ window.xtraTurnShowTab('collection');
 </script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="app.js"></script>
+<script>
+// iPhone Safari camera and photo-picker compatibility patch.
+(function () {
+  const start = document.getElementById('startCamera');
+  const video = document.getElementById('video');
+  const capture = document.getElementById('capture');
+  const status = document.getElementById('scanStatus');
+  const placeholder = document.getElementById('cameraPlaceholder');
+  const photoInput = document.getElementById('photoInput');
+  if (photoInput) photoInput.removeAttribute('capture');
+
+  if (!start) return;
+  start.onclick = null; // Replace the original handler so only one camera request runs.
+  start.addEventListener('click', async function () {
+    status.textContent = 'Checking camera support…';
+    capture.disabled = true;
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      status.textContent = 'Live camera is unavailable in this Safari session. Open this page directly in Safari over HTTPS, not inside an in-app browser.';
+      return;
+    }
+    try {
+      if (window.xtraCameraStream) window.xtraCameraStream.getTracks().forEach(track => track.stop());
+      status.textContent = 'Requesting camera access…';
+      let mediaStream;
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      } catch (firstError) {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      window.xtraCameraStream = mediaStream;
+      video.setAttribute('playsinline', '');
+      video.muted = true;
+      video.srcObject = mediaStream;
+      await video.play();
+      placeholder.classList.add('hidden');
+      capture.disabled = false;
+      status.textContent = 'Camera active. Position one card in the frame and tap Capture card.';
+    } catch (error) {
+      const reason = error && (error.name || error.message) ? (error.name + (error.message ? ': ' + error.message : '')) : 'Unknown camera error';
+      status.textContent = 'Could not start live camera — ' + reason + '. Check Safari camera permission and try again.';
+    }
+  });
+  window.addEventListener('pagehide', function () {
+    if (window.xtraCameraStream) window.xtraCameraStream.getTracks().forEach(track => track.stop());
+  });
+})();
+</script>
 </body>
 </html>
